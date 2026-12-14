@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { AudioLines, CalendarDays, Clapperboard, ChevronDown, Disc3 } from 'lucide-react'
-import { dateLabel, formats, localDate, sampleReleases, statuses, type Release } from './releases'
+import { AudioLines, CalendarDays, Clapperboard, ChevronDown, Disc3, HardDrive, Pencil, Plus } from 'lucide-react'
+import { dateLabel, formats, loadReleases, localDate, saveReleases, statuses, type Release } from './releases'
+import ReleaseEditor from './ReleaseEditor'
 import './App.css'
 
 function Signal() {
@@ -14,7 +15,7 @@ function Signal() {
   </svg>
 }
 
-function ReleaseRow({ release, today }: { release: Release, today: string }) {
+function ReleaseRow({ release, today, onEdit }: { release: Release; today: string; onEdit: () => void }) {
   const MediaIcon = release.format === 'Song' ? Disc3 : Clapperboard
   const late = release.date < today && release.status !== 'Released'
   return <li className="release-row">
@@ -29,12 +30,15 @@ function ReleaseRow({ release, today }: { release: Release, today: string }) {
       <span className={`badge badge-${statuses.indexOf(release.status)}`}>{release.status}</span>
       {late && <span className="overdue">Overdue</span>}
     </div>
-    <div className="next-step">{release.next || '—'}</div>
+    <div className="next-step">{release.next ? <><span className="next-label">Next step</span><span>{release.next}</span></> : <span className="no-step">—<span className="sr-only"> No next step</span></span>}</div>
+    <button className="icon-button edit" type="button" aria-label={`Edit ${release.title}`} onClick={onEdit}><Pencil size={16} aria-hidden="true" /></button>
   </li>
 }
 
 export default function App() {
-  const [releases] = useState(sampleReleases)
+  const [{ releases, storageWarning }, setBoard] = useState(loadReleases)
+  const [editor, setEditor] = useState<Release | 'new' | null>(null)
+  const [notice, setNotice] = useState('')
   const [view, setView] = useState<'Upcoming' | 'Past'>('Upcoming')
   const [format, setFormat] = useState('')
   const [status, setStatus] = useState('')
@@ -45,7 +49,18 @@ export default function App() {
     .filter(release => (view === 'Upcoming' ? release.date >= today : release.date < today)
       && (!format || release.format === format) && (!status || release.status === status))
     .sort((a, b) => view === 'Upcoming' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date))
+  function save(release: Release) {
+    const updated = editor === 'new' ? [...releases, release] : releases.map(item => item.id === release.id ? release : item)
+    saveReleases(updated)
+    setBoard({ releases: updated, storageWarning: false })
+    setView(release.date >= today ? 'Upcoming' : 'Past')
+    setFormat('')
+    setStatus('')
+    setNotice(`${release.title} ${editor === 'new' ? 'added' : 'updated'}.`)
+  }
+
   return <>
+    <a className="skip" href="#release-board">Skip to releases</a>
     <header className="masthead">
       <div className="wrap">
         <div className="topline">
@@ -56,15 +71,20 @@ export default function App() {
           <div className="intro-copy">
             <div className="eyebrow"><span>01</span> / RELEASE OPERATIONS</div>
             <h1>Release board<span>.</span></h1>
-            <p>Track what’s dropping, what’s ready, and what needs a nudge.</p>
+            <p>A release schedule for songs and short films.</p>
             <time className="today" dateTime={today}><CalendarDays size={15}/> {dateLabel(today, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</time>
           </div>
           <Signal />
         </div>
       </div>
     </header>
-    <main className="wrap main">
-      <div className="section-head"><div><div className="eyebrow section-index">02 / THE SCHEDULE</div><h2>Releases</h2></div></div>
+    <main className="wrap main" id="release-board" tabIndex={-1}>
+      <div className="section-head">
+        <div><div className="eyebrow section-index">02 / THE SCHEDULE</div><h2>Releases</h2></div>
+        <button className="primary" type="button" onClick={() => setEditor('new')}><Plus size={18} aria-hidden="true"/> Add release</button>
+      </div>
+      {storageWarning && <p className="storage-warning" role="status">Saved releases could not be read. Showing sample releases.</p>}
+      <div className="sr-only" role="status">{notice}</div>
       <div className="board" aria-label="Release schedule">
         <div className="toolbar">
           <div className="views" role="group" aria-label="Release date view">
@@ -83,13 +103,14 @@ export default function App() {
         </div>
         <div className="sr-only" role="status">{queue.length} {view.toLowerCase()} {queue.length === 1 ? 'release' : 'releases'} shown</div>
         <div className="columns" aria-hidden="true"><span>Date</span><span>Release</span><span>Status</span><span>Next step</span></div>
-        {queue.length ? <ul className="release-list" aria-label={`${view} releases`} role="list">{queue.map(release => <ReleaseRow key={release.id} release={release} today={today}/>)}</ul> :
+        {queue.length ? <ul className="release-list" aria-label={`${view} releases`} role="list">{queue.map(release => <ReleaseRow key={release.id} release={release} today={today} onEdit={() => setEditor(release)}/>)}</ul> :
           <div className="empty">
             <h3>{format || status ? 'No matching releases' : `No ${view.toLowerCase()} releases`}</h3>
             {format || status ? <button className="secondary" onClick={() => { setFormat(''); setStatus('') }}>Clear filters</button> : <p>Releases appear here based on their target date.</p>}
           </div>}
       </div>
-      <footer className="foot"><span>Sample releases</span><span>BUILT FOR FILM & MUSIC</span></footer>
+      <footer className="foot"><span>{releases.some(item => item.id.startsWith('sample-')) && 'Includes sample releases'}</span><span><HardDrive size={13} aria-hidden="true"/> Saved in this browser</span></footer>
     </main>
+    {editor && <ReleaseEditor release={editor === 'new' ? null : editor} today={today} onSave={save} onClose={() => setEditor(null)} />}
   </>
 }
