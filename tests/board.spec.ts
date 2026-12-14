@@ -1,3 +1,5 @@
+import AxeBuilder from '@axe-core/playwright'
+import { resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 
 test('opens to an actionable upcoming queue with sample releases', async ({ page }) => {
@@ -38,4 +40,39 @@ test('creates and edits a release, keeps changes on refresh', async ({ page }) =
   await editor.getByRole('button', { name: 'Save changes' }).click()
   await page.reload()
   await expect(item).toContainText('Scheduled')
+})
+
+test('fits narrow layouts, exposes touch targets and opens the editor by keyboard', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.goto(process.env.CUEBOARD_URL ?? '/')
+  await page.getByText('Glass Hours', { exact: true }).waitFor()
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    for (const control of [page.getByRole('button', { name: 'Add release' }), page.getByLabel('Format'), page.getByRole('button', { name: 'Edit Glass Hours' })]) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    }
+    const directory = process.env.CUEBOARD_SHOTS
+    if (directory && (width === 390 || width === 1440)) {
+      await page.screenshot({ path: resolve(directory, `${width}.png`), fullPage: width === 1440 })
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('link', { name: 'Skip to releases' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  const add = page.getByRole('button', { name: 'Add release' })
+  await expect(add).toBeFocused()
+  await page.keyboard.press('Enter')
+  const editor = page.getByRole('dialog')
+  await expect(editor.getByLabel('Title')).toBeFocused()
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  if (process.env.CUEBOARD_SHOTS) await page.screenshot({ path: resolve(process.env.CUEBOARD_SHOTS, 'editor.png') })
+  await page.keyboard.press('Escape')
+  await expect(editor).toBeHidden()
+  await expect(add).toBeFocused()
+  expect(errors).toEqual([])
 })
