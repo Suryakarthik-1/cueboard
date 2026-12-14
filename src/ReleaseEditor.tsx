@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
-import { X } from 'lucide-react'
+import { Sparkles, X } from 'lucide-react'
 import { formats, statuses, type Release } from './releases'
 
 type Props = {
@@ -12,12 +12,27 @@ type Props = {
 export default function ReleaseEditor({ release, today, onSave, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const title = useRef<HTMLInputElement>(null)
+  const nextInput = useRef<HTMLInputElement>(null)
+  const [next, setNext] = useState(release?.next ?? '')
   const [error, setError] = useState('')
 
   useEffect(() => {
     if (dialog.current && !dialog.current.open) dialog.current.showModal()
     title.current?.focus()
   }, [])
+
+  function suggest(form: HTMLFormElement) {
+    const fields = new FormData(form)
+    const isSong = fields.get('format') === 'Song'
+    const ideas = {
+      'In production': isSong ? 'Send the final mix for review' : 'Lock the edit and check the credits',
+      'In review': isSong ? 'Approve the mix and cover art' : 'Review the final cut and subtitles',
+      Scheduled: isSong ? 'Check the presave link and release metadata' : 'Check the premiere link and subtitles',
+      Released: 'Archive the published links and final assets',
+    }
+    setNext(ideas[fields.get('status') as Release['status']])
+    nextInput.current?.focus()
+  }
 
   function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -55,7 +70,11 @@ export default function ReleaseEditor({ release, today, onSave, onClose }: Props
         <label>Target date<input name="date" type="date" required min="1900-01-01" max="9999-12-31" defaultValue={release?.date ?? today} /></label>
       </div>
       <label>Status<select name="status" defaultValue={release?.status}>{statuses.map(option => <option key={option}>{option}</option>)}</select></label>
-      <label>Next step <span className="optional">(optional)</span><input name="next" maxLength={120} defaultValue={release?.next} placeholder="e.g. Upload subtitles" /></label>
+      <div className="suggestion">
+        <label htmlFor="next-step">Next step <span className="optional">(optional)</span></label>
+        <button className="suggest" type="button" disabled={Boolean(next.trim())} onClick={event => { if (event.currentTarget.form) suggest(event.currentTarget.form) }}><Sparkles size={14} aria-hidden="true" /> Suggest a next step</button>
+        <input id="next-step" name="next" ref={nextInput} maxLength={120} value={next} onChange={event => setNext(event.target.value)} placeholder="e.g. Upload subtitles" />
+      </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="editor-actions">
         <button className="secondary" type="button" onClick={() => dialog.current?.close()}>Cancel</button>

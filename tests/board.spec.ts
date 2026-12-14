@@ -42,6 +42,31 @@ test('creates and edits a release, keeps changes on refresh', async ({ page }) =
   await expect(item).toContainText('Scheduled')
 })
 
+test('studio cues open the next release and isolate overdue work', async ({ page }) => {
+  await page.goto(process.env.CUEBOARD_URL ?? '/')
+  await page.getByRole('button', { name: /Next release Glass Hours/ }).click()
+  const editor = page.getByRole('dialog')
+  await expect(editor.getByLabel('Title')).toHaveValue('Glass Hours')
+  await editor.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: /Needs attention 1 overdue/ }).click()
+  await expect(page.getByText('Soft Signal', { exact: true })).toBeVisible()
+  await expect(page.getByText('Violet Receiver', { exact: true })).toBeHidden()
+  await page.getByRole('button', { name: 'Clear overdue filter' }).click()
+  await expect(page.getByText('Violet Receiver', { exact: true })).toBeVisible()
+})
+
+test('suggests an editable next step for the selected format and status', async ({ page }) => {
+  await page.goto(process.env.CUEBOARD_URL ?? '/')
+  await page.getByRole('button', { name: 'Add release' }).click()
+  const editor = page.getByRole('dialog')
+  await editor.getByLabel('Format').selectOption('Short film')
+  await editor.getByLabel('Status').selectOption('Scheduled')
+  await editor.getByRole('button', { name: 'Suggest a next step' }).click()
+  await expect(editor.getByLabel('Next step')).toHaveValue('Check the premiere link and subtitles')
+  await editor.getByLabel('Next step').fill('Send the premiere link to the crew')
+  await expect(editor.getByRole('button', { name: 'Suggest a next step' })).toBeDisabled()
+})
+
 test('fits narrow layouts, exposes touch targets and opens the editor by keyboard', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
@@ -64,6 +89,10 @@ test('fits narrow layouts, exposes touch targets and opens the editor by keyboar
   await page.keyboard.press('Tab')
   await expect(page.getByRole('link', { name: 'Skip to releases' })).toBeFocused()
   await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: /Next release Glass Hours/ })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: /Needs attention 1 overdue/ })).toBeFocused()
+  await page.keyboard.press('Tab')
   const add = page.getByRole('button', { name: 'Add release' })
   await expect(add).toBeFocused()
   await page.keyboard.press('Enter')
@@ -75,4 +104,7 @@ test('fits narrow layouts, exposes touch targets and opens the editor by keyboar
   await expect(editor).toBeHidden()
   await expect(add).toBeFocused()
   expect(errors).toEqual([])
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(page.locator('.signal-trace')).toHaveCSS('animation-name', 'none')
+  await expect(page.getByRole('group', { name: 'Release date view' }).evaluate(el => getComputedStyle(el, '::before').transitionDuration)).resolves.toBe('0s')
 })

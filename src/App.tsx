@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AudioLines, CalendarDays, Clapperboard, ChevronDown, Disc3, HardDrive, Pencil, Plus } from 'lucide-react'
+import { ArrowUpRight, AudioLines, CalendarDays, Clapperboard, ChevronDown, Disc3, HardDrive, Pencil, Plus, Sparkles } from 'lucide-react'
 import { dateLabel, formats, loadReleases, localDate, saveReleases, statuses, type Release } from './releases'
 import ReleaseEditor from './ReleaseEditor'
 import './App.css'
@@ -9,16 +9,15 @@ function Signal() {
     <defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" stroke="#85837a" strokeOpacity=".29"/></pattern></defs>
     <path d="M0 0h480v190H0z" fill="url(#grid)"/>
     <path d="M12 105h456" stroke="#a19b84" strokeOpacity=".45" strokeDasharray="3 5"/>
-    <path d="M12 105h27l9-8 9 19 11-34 11 46 10-36 10 13h24l11-6 9 15 13-39 13 62 13-84 11 100 13-109 12 86 12-52 12 29 12-7h22l11-8 11 21 10-46 13 68 13-83 12 73 12-51 12 33 12-9 10 5h63" stroke="#f5bb6c" strokeWidth="2" strokeLinejoin="round"/>
+    <path className="signal-trace" pathLength="1" d="M12 105h27l9-8 9 19 11-34 11 46 10-36 10 13h24l11-6 9 15 13-39 13 62 13-84 11 100 13-109 12 86 12-52 12 29 12-7h22l11-8 11 21 10-46 13 68 13-83 12 73 12-51 12 33 12-9 10 5h63" stroke="#f5bb6c" strokeWidth="2" strokeLinejoin="round"/>
     <circle cx="12" cy="105" r="3" fill="#f5bb6c"/><circle cx="468" cy="105" r="3" fill="#f5bb6c"/>
-    <text x="12" y="23">CUE / 01</text><text x="468" y="176" textAnchor="end">RELEASE SIGNAL</text>
   </svg>
 }
 
-function ReleaseRow({ release, today, onEdit }: { release: Release; today: string; onEdit: () => void }) {
+function ReleaseRow({ release, today, flash, onEdit }: { release: Release; today: string; flash?: number; onEdit: () => void }) {
   const MediaIcon = release.format === 'Song' ? Disc3 : Clapperboard
   const late = release.date < today && release.status !== 'Released'
-  return <li className="release-row">
+  return <li className="release-row" data-flash={flash}>
     <time className="release-date" dateTime={release.date} aria-label={dateLabel(release.date, { day: 'numeric', month: 'long', year: 'numeric' })}>
       <strong>{release.date.slice(-2)}</strong><span>{dateLabel(release.date, { month: 'short' })}</span>
     </time>
@@ -38,15 +37,20 @@ function ReleaseRow({ release, today, onEdit }: { release: Release; today: strin
 export default function App() {
   const [{ releases, storageWarning }, setBoard] = useState(loadReleases)
   const [editor, setEditor] = useState<Release | 'new' | null>(null)
-  const [notice, setNotice] = useState('')
+  const [lastSaved, setLastSaved] = useState<{ id: string; message: string; flash: number }>()
+  const [overdueOnly, setOverdueOnly] = useState(false)
   const [view, setView] = useState<'Upcoming' | 'Past'>('Upcoming')
   const [format, setFormat] = useState('')
   const [status, setStatus] = useState('')
   const today = localDate()
   const upcoming = releases.filter(release => release.date >= today).length
+  const overdue = releases.filter(release => release.date < today && release.status !== 'Released').length
+  const nextRelease = releases.filter(release => release.date >= today && release.status !== 'Released')
+    .sort((a, b) => a.date.localeCompare(b.date))[0]
   const past = releases.length - upcoming
   const queue = releases
     .filter(release => (view === 'Upcoming' ? release.date >= today : release.date < today)
+      && (!overdueOnly || release.status !== 'Released')
       && (!format || release.format === format) && (!status || release.status === status))
     .sort((a, b) => view === 'Upcoming' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date))
   function save(release: Release) {
@@ -56,7 +60,8 @@ export default function App() {
     setView(release.date >= today ? 'Upcoming' : 'Past')
     setFormat('')
     setStatus('')
-    setNotice(`${release.title} ${editor === 'new' ? 'added' : 'updated'}.`)
+    setOverdueOnly(false)
+    setLastSaved({ id: release.id, message: `${release.title} ${editor === 'new' ? 'added' : 'updated'}.`, flash: lastSaved?.flash === 1 ? 2 : 1 })
   }
 
   return <>
@@ -74,7 +79,19 @@ export default function App() {
             <p>A release schedule for songs and short films.</p>
             <time className="today" dateTime={today}><CalendarDays size={15}/> {dateLabel(today, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</time>
           </div>
-          <Signal />
+          <section className="studio-cues" aria-labelledby="studio-cues-title">
+            <Signal />
+            <h2 className="eyebrow" id="studio-cues-title"><Sparkles size={15} aria-hidden="true"/> Studio cues</h2>
+            <div className="cue-actions">
+              {nextRelease ? <button type="button" className="cue-action" onClick={() => setEditor(nextRelease)}>
+                <span><small>Next release</small><strong>{`${nextRelease.title} · ${dateLabel(nextRelease.date, {day: 'numeric', month: 'short'})}`}</strong></span>
+                <ArrowUpRight size={16} aria-hidden="true" />
+              </button> : <div className="cue-action"><span><small>Next release</small><strong>Nothing queued</strong></span></div>}
+              {overdue ? <button type="button" className="cue-action" onClick={() => { setView('Past'); setOverdueOnly(true); setFormat(''); setStatus('') }}>
+                <span><small>Needs attention</small><strong>{overdue} overdue</strong></span><ArrowUpRight size={16} aria-hidden="true" />
+              </button> : <div className="cue-action"><span><small>Needs attention</small><strong>No overdue releases</strong></span></div>}
+            </div>
+          </section>
         </div>
       </div>
     </header>
@@ -84,11 +101,11 @@ export default function App() {
         <button className="primary" type="button" onClick={() => setEditor('new')}><Plus size={18} aria-hidden="true"/> Add release</button>
       </div>
       {storageWarning && <p className="storage-warning" role="status">Saved releases could not be read. Showing sample releases.</p>}
-      <div className="sr-only" role="status">{notice}</div>
+      <div className="sr-only" role="status">{lastSaved?.message}</div>
       <div className="board" aria-label="Release schedule">
         <div className="toolbar">
-          <div className="views" role="group" aria-label="Release date view">
-            {(['Upcoming', 'Past'] as const).map(label => <button key={label} type="button" aria-pressed={view === label} onClick={() => setView(label)}>
+          <div className="views" data-view={view} role="group" aria-label="Release date view">
+            {(['Upcoming', 'Past'] as const).map(label => <button key={label} type="button" aria-pressed={view === label} onClick={() => { setView(label); setOverdueOnly(false) }}>
               {label} <span>{label === 'Upcoming' ? upcoming : past}</span>
             </button>)}
           </div>
@@ -101,9 +118,10 @@ export default function App() {
             </select><ChevronDown size={14} aria-hidden="true"/></label>
           </div>
         </div>
+        {overdueOnly && <div className="active-cue"><span>Showing overdue releases</span><button className="secondary" type="button" onClick={() => setOverdueOnly(false)}>Clear overdue filter</button></div>}
         <div className="sr-only" role="status">{queue.length} {view.toLowerCase()} {queue.length === 1 ? 'release' : 'releases'} shown</div>
         <div className="columns" aria-hidden="true"><span>Date</span><span>Release</span><span>Status</span><span>Next step</span></div>
-        {queue.length ? <ul className="release-list" aria-label={`${view} releases`} role="list">{queue.map(release => <ReleaseRow key={release.id} release={release} today={today} onEdit={() => setEditor(release)}/>)}</ul> :
+        {queue.length ? <ul className="release-list" aria-label={`${view} releases`} role="list">{queue.map(release => <ReleaseRow key={release.id} release={release} today={today} flash={lastSaved?.id === release.id ? lastSaved.flash : undefined} onEdit={() => setEditor(release)}/>)}</ul> :
           <div className="empty">
             <h3>{format || status ? 'No matching releases' : `No ${view.toLowerCase()} releases`}</h3>
             {format || status ? <button className="secondary" onClick={() => { setFormat(''); setStatus('') }}>Clear filters</button> : <p>Releases appear here based on their target date.</p>}
