@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Watch Cueboard track a short-film release on desktop and mobile.">
+  <title>Cueboard demo</title>
+  <link rel="icon" href="../cueboard.svg" type="image/svg+xml">
+  <style>
+    :root { background: #24251f; color: #fbf5e8; font-family: system-ui, sans-serif; color-scheme: dark; }
+    body { margin: 0; }
+    main { width: min(960px, calc(100% - 32px)); margin: 24px auto 40px; }
+    a { color: #f5bb6c; }
+    a:focus-visible { outline: 2px solid #f5bb6c; outline-offset: 3px; }
+    h1 { font-size: clamp(28px, 4vw, 44px); line-height: 1; margin: 16px 0 10px; }
+    p { line-height: 1.5; }
+    video { display: block; width: 100%; height: auto; aspect-ratio: 1152 / 880; background: #191a16; border-radius: 8px; }
+    .back { display: inline-flex; align-items: center; min-height: 44px; }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="back" href="../">Open Cueboard</a>
+    <h1>Cueboard demo</h1>
+    <p>Add a short film on desktop, then update it and check that it survives a reload on mobile. Silent video.</p>
+    <video controls playsinline preload="metadata" poster="poster.webp" aria-label="Cueboard desktop and mobile walkthrough">
+      <source src="cueboard-demo.mp4" type="video/mp4">
+    </video>
+    <p><a href="cueboard-demo.mp4" download>Download the MP4</a></p>
+  </main>
+</body>
+</html>
