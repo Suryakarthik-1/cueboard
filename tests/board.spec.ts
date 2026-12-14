@@ -98,6 +98,16 @@ test('fits narrow layouts, exposes touch targets and opens the editor by keyboar
   await page.keyboard.press('Enter')
   const editor = page.getByRole('dialog')
   await expect(editor.getByLabel('Title')).toBeFocused()
+  const entryOpacity = await editor.evaluate(el => {
+    const entry = el.getAnimations().find(animation => animation instanceof CSSAnimation && animation.animationName === 'editor-in')
+    if (!entry) return getComputedStyle(el).opacity
+    entry.pause()
+    entry.currentTime = 0
+    const opacity = getComputedStyle(el).opacity
+    entry.finish()
+    return opacity
+  })
+  expect(entryOpacity).toBe('1')
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   if (process.env.CUEBOARD_SHOTS) await page.screenshot({ path: resolve(process.env.CUEBOARD_SHOTS, 'editor.png') })
   await page.keyboard.press('Escape')
