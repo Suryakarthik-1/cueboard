@@ -6,7 +6,7 @@ Cueboard is a release tracker for songs and short films. It puts the target date
 
 [![Cueboard’s desktop release board. Click to play the desktop and mobile walkthrough.](public/demo/poster.webp)](https://suryakarthik-1.github.io/cueboard/demo/)
 
-The demo adds a short film called **Tidal Cut** on desktop, filters the board, uses the overdue cue, then switches to a narrow viewport to mark the same release **Scheduled**. The new status and next step are still there after a reload. [Download the MP4](https://suryakarthik-1.github.io/cueboard/demo/cueboard-demo.mp4).
+In this 71-second launch video, follow **Tidal Cut** from its first entry on the desktop board to a scheduled release on mobile. The narration explains next-step suggestions, filters, and the overdue cue. Turn on English captions in the player if you’re watching without sound. [Download the MP4](https://suryakarthik-1.github.io/cueboard/demo/cueboard-demo.mp4).
 
 ## Try the board
 
